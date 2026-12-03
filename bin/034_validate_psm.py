@@ -96,10 +96,7 @@ def validate_ms2_only(fasta_id, grid_label) -> int:
 
     # Only non-null scan numbers and replicate IDs can be validated.
     psm_keys = (
-        psm.filter(
-            pl.col("scan_number").is_not_null()
-            & pl.col("replicate_id").is_not_null()
-        )
+        psm.filter( pl.col("scan_number").is_not_null() & pl.col("replicate_id").is_not_null() )
         .select("replicate_id", "scan_number")
         .unique()
     )
@@ -111,7 +108,7 @@ def validate_ms2_only(fasta_id, grid_label) -> int:
     # Metadata is one row per accession, so filter replicate IDs first.
     # Then select distinct scan numbers, removing accession-level duplication.
     ms1 = (
-        read_parquet( )
+        read_parquet( ms1_path )
         .select(
             pl.col("replicate_id").cast(pl.String),
             pl.col("scan_number").cast(pl.Int64, strict=False),
