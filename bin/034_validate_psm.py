@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import sys
 import os
+import traceback
 from pathlib import Path
 
 import polars as pl
@@ -431,7 +432,7 @@ def main() -> int:
         validate_ms2_only(args.fasta_id, args.grid_label)
 
     except Exception as exc:
-        print(f"ERROR: {exc}", file=sys.stderr)
+        print(f"ERROR: {exc}\n{traceback.format_exc()}", file=sys.stderr, end="")
         return 2
 
 
