@@ -86,7 +86,7 @@ def write_frame(handle, frame: pl.DataFrame) -> None:
 
 def validate_ms2_only(fasta_id, grid_label) -> int:
 
-    ms1_path = Path(SILVER_ROOT / "ms1_metadata")
+    ms1_metadata_path = Path(SILVER_ROOT / "ms1_metadata")
     psm_path = Path( SILVER_ROOT / "psm" /  fasta_id / grid_label )
     output_path = Path( f"output_{fasta_id}_{grid_label}.txt" )
 
@@ -108,7 +108,7 @@ def validate_ms2_only(fasta_id, grid_label) -> int:
     # Metadata is one row per accession, so filter replicate IDs first.
     # Then select distinct scan numbers, removing accession-level duplication.
     ms1 = (
-        read_parquet( ms1_path )
+        read_parquet( ms1_metadata_path )
         .select(
             pl.col("replicate_id").cast(pl.String),
             pl.col("scan_number").cast(pl.Int64, strict=False),
