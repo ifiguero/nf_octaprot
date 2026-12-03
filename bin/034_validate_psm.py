@@ -76,7 +76,7 @@ def write_section(handle, title: str) -> None:
 
 
 def write_frame(handle, frame: pl.DataFrame) -> None:
-    handle.write(frame.to_pandas().to_string(index=False))
+    handle.write(str(frame))
     handle.write("\n")
 
 
