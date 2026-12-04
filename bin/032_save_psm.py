@@ -12,7 +12,7 @@ import polars as pl
 SILVER_ROOT = Path(os.environ["SILVER_DIR"])
 
 TABLE_TO_PARQUET = {
-    "ms1_metadata": SILVER_ROOT / "ms1_metadata",
+#    "ms1_metadata": SILVER_ROOT / "ms1_metadata",
     "ms2_metadata": SILVER_ROOT / "ms2_metadata",
 }
 
