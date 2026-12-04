@@ -191,30 +191,69 @@ def validate_ms2_only(fasta_id, grid_label) -> int:
                 "Matching requires both replicate_id and scan_number.\n\n"
             )
 
-            report.write("Offending PSM records:\n")
-            write_frame(report, offending_psms.collect())
+            # -------------------------------------------------------------
+            # 1. Summary per engine
+            # -------------------------------------------------------------
 
-            write_section(report, "OFFENDING KEY SUMMARY")
+            write_section(report, "OFFENDING PSM SUMMARY PER ENGINE")
 
-            write_frame(
-                report,
-                offending_keys.group_by("replicate_id")
+            engine_summary = (
+                offending_psms
+                .group_by("software_id")
                 .agg(
-                    pl.len().alias("offending_scan_numbers"),
+                    pl.col("replicate_id").n_unique().alias(
+                        "affected_replicates"
+                    ),
+                    pl.len().alias("offending_psm_count"),
+                    pl.col("peptide").n_unique().alias(
+                        "unique_offending_peptides"
+                    ),
                     pl.col("scan_number").n_unique().alias(
                         "unique_offending_scans"
                     ),
                 )
-                .sort("offending_scan_numbers", descending=True)
-                .collect(),
+                .sort("software_id")
+                .collect()
             )
 
+            write_frame(report, engine_summary)
+
+            # -------------------------------------------------------------
+            # 2. Offending PSM count per engine and replicate
+            # -------------------------------------------------------------
+
+            write_section(report, "OFFENDING PSM PER REPLICATE")
+
+            replicate_summary = (
+                offending_psms
+                .group_by(["software_id", "replicate_id"])
+                .agg(
+                    pl.len().alias("offending_psm_count"),
+                    pl.col("scan_number").n_unique().alias(
+                        "unique_offending_scans"
+                    ),
+                    pl.col("peptide").n_unique().alias(
+                        "unique_offending_peptides"
+                    ),
+                )
+                .sort(["software_id", "replicate_id"])
+                .collect()
+            )
+
+            write_frame(report, replicate_summary)
+
+
+            # -------------------------------------------------------------
+            # Final result
+            # -------------------------------------------------------------
+
+            write_section(report, "FINAL RESULT")
+
             report.write(
-                "\nRESULT: FAILED - MS1 scans detected in PSM data.\n"
+                f"FAILED: {offending_count:,} offending PSM records detected.\n"
             )
 
             return 0
-
         # -------------------------------------------------------------
         # Validation success: descriptive statistics
         # -------------------------------------------------------------
