@@ -147,7 +147,7 @@ process DIANN_PSM_DDA {
 
     echo "[nf_diann] Running DIA-NN"
 
-    /usr/bin/time -v -o "runtime.tsv" diann --threads 8 --f "${mzml_gz.baseName}" --lib "${speclib}" --fasta "${fasta}"  --mass_acc_ms1 ${precursor}  --mass_acc_ms2 ${fragment} --dda --out "results.parquet"
+    /usr/bin/time -v -o "runtime.tsv" diann --threads 8 --f "${mzml_gz.baseName}" --lib "${speclib}" --fasta "${fasta}"  --mass-acc-ms1 ${precursor}  --mass-acc ${fragment} --dda --out "results.parquet"
 
     echo "[nf_diann] Exit code: \$?"
 
