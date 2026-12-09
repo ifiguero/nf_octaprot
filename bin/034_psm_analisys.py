@@ -62,10 +62,64 @@ def write_section(handle, title: str) -> None:
     handle.write(f"{'=' * 78}\n")
 
 
-def write_frame(handle, frame: pl.DataFrame) -> None:
-    handle.write(str(frame))
-    handle.write("\n")
 
+import csv
+import math
+
+
+def format_cell(value) -> str:
+    """Format values without losing numeric precision."""
+
+    if value is None:
+        return "NULL"
+
+    if isinstance(value, bool):
+        return str(value)
+
+    if isinstance(value, int):
+        return f"{value:_}"
+
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            return str(value)
+
+        # Preserve the original floating-point representation.
+        text = repr(value)
+
+        if "e" in text.lower():
+            mantissa, exponent = text.lower().split("e")
+            exponent = "e" + exponent
+        else:
+            mantissa = text
+            exponent = ""
+
+        if "." in mantissa:
+            integer, decimal = mantissa.split(".", 1)
+            return f"{int(integer):_}.{decimal}{exponent}"
+
+        return f"{int(mantissa):_}{exponent}"
+
+    return str(value)
+
+
+def write_frame(handle, frame: pl.DataFrame) -> None:
+    """Write every DataFrame row and column as an untruncated TSV."""
+
+    writer = csv.writer(
+        handle,
+        delimiter="\t",
+        lineterminator="\n"
+    )
+
+    writer.writerow(frame.columns)
+
+    for row in frame.iter_rows():
+        writer.writerow([
+            format_cell(value)
+            for value in row
+        ])
+
+    handle.write("\n")
 
 
 def compute_summary(fasta_id, grid_label) -> int:
@@ -74,7 +128,9 @@ def compute_summary(fasta_id, grid_label) -> int:
     output_path = Path(f"output_{fasta_id}_{grid_label}.txt")
 
     if not psm_path.exists():
-        raise FileNotFoundError(f"PSM directory does not exist: {psm_path}")
+        raise FileNotFoundError(
+            f"PSM directory does not exist: {psm_path}"
+        )
 
     # -------------------------------------------------------------
     # 1. Load and normalize source data
@@ -102,7 +158,7 @@ def compute_summary(fasta_id, grid_label) -> int:
         raise ValueError(f"No PSM records found in {psm_path}")
 
     # Use replicate_id as sample_id.
-    # Keep one observation per software/sample/peptide.
+    # One observation per software/sample/peptide.
     psm = (
         psm
         .with_columns(
@@ -203,7 +259,7 @@ def compute_summary(fasta_id, grid_label) -> int:
         for software in SOFTWARE
     ])
 
-    # Binary presence pattern, following SOFTWARE order.
+    # Binary presence pattern following SOFTWARE order.
     presence = presence.with_columns(
         pl.concat_str([
             pl.col(software).cast(pl.Int8).cast(pl.String)
@@ -220,7 +276,9 @@ def compute_summary(fasta_id, grid_label) -> int:
         .group_by("presence_pattern")
         .agg(
             pl.len().alias("peptide_sample_matches"),
-            pl.col("peptide").n_unique().alias("global_unique_peptides")
+            pl.col("peptide")
+            .n_unique()
+            .alias("global_unique_peptides")
         )
     )
 
@@ -241,13 +299,9 @@ def compute_summary(fasta_id, grid_label) -> int:
             pl.col("peptide_sample_matches").fill_null(0),
             pl.col("global_unique_peptides").fill_null(0)
         )
-        .with_columns([
-            pl.lit(patterns[i]).alias(f"_pattern_{i}")
-            for i in []
-        ])
     )
 
-    # Add explicit software presence columns for easier interpretation.
+    # Add individual software presence columns.
     truth_table = truth_table.with_columns([
         pl.col("presence_pattern")
         .str.slice(i, 1)
@@ -256,10 +310,12 @@ def compute_summary(fasta_id, grid_label) -> int:
         for i, software in enumerate(SOFTWARE)
     ])
 
-    truth_table = truth_table.select(
-        ["presence_pattern", *SOFTWARE,
-         "peptide_sample_matches", "global_unique_peptides"]
-    )
+    truth_table = truth_table.select([
+        "presence_pattern",
+        *SOFTWARE,
+        "peptide_sample_matches",
+        "global_unique_peptides"
+    ])
 
     # -------------------------------------------------------------
     # 6. Matches shared by all four software
@@ -296,7 +352,9 @@ def compute_summary(fasta_id, grid_label) -> int:
         .group_by("software_count")
         .agg(
             pl.len().alias("peptide_sample_matches"),
-            pl.col("peptide").n_unique().alias("global_unique_peptides")
+            pl.col("peptide")
+            .n_unique()
+            .alias("global_unique_peptides")
         )
         .sort("software_count")
     )
@@ -320,12 +378,15 @@ def compute_summary(fasta_id, grid_label) -> int:
             ["software_id", "sample_count", "peptide"],
             descending=[False, True, False]
         )
-        .group_by("software_id", maintain_order=True)
+        .group_by(
+            "software_id",
+            maintain_order=True
+        )
         .head(10)
     )
 
     # -------------------------------------------------------------
-    # 9. Software-specific exclusive matches
+    # 9. Exclusive matches per software
     # -------------------------------------------------------------
 
     exclusive_matches = (
@@ -336,7 +397,9 @@ def compute_summary(fasta_id, grid_label) -> int:
                 for software in SOFTWARE
             ]).alias("software_count")
         )
-        .filter(pl.col("software_count") == 1)
+        .filter(
+            pl.col("software_count") == 1
+        )
         .select([
             "sample_id",
             "peptide",
@@ -348,11 +411,15 @@ def compute_summary(fasta_id, grid_label) -> int:
             variable_name="software_id",
             value_name="detected"
         )
-        .filter(pl.col("detected"))
+        .filter(
+            pl.col("detected")
+        )
         .group_by("software_id")
         .agg(
             pl.len().alias("exclusive_peptide_sample_matches"),
-            pl.col("peptide").n_unique().alias("exclusive_global_peptides")
+            pl.col("peptide")
+            .n_unique()
+            .alias("exclusive_global_peptides")
         )
         .sort("software_id")
     )
@@ -361,7 +428,7 @@ def compute_summary(fasta_id, grid_label) -> int:
     # 10. Write report
     # -------------------------------------------------------------
 
-    with output_path.open("w") as handle:
+    with output_path.open("w", encoding="utf-8", newline="") as handle:
 
         write_section(
             handle,
@@ -379,6 +446,7 @@ def compute_summary(fasta_id, grid_label) -> int:
             handle,
             "SOFTWARE PRESENCE TRUTH TABLE"
         )
+
         handle.write(
             "Bit order: " + " | ".join(SOFTWARE) + "\n"
         )
@@ -411,6 +479,7 @@ def compute_summary(fasta_id, grid_label) -> int:
     print(f"Report written to: {output_path}")
 
     return 0
+
 
 
 
