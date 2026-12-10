@@ -74,7 +74,7 @@ def get_isolation_window_table(metadata_path: Path) -> pl.DataFrame:
     isolation_windows = (
         metadata
         .filter(
-            pl.col("accession") == "isolation_window"
+            pl.col("accession") == "ms2:isolation_window_avg"
         )
         .select([
             pl.col("replicate_id").cast(pl.String),
