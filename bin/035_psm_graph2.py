@@ -405,16 +405,12 @@ def plot_replicate_counts(
     x_labels = []
     previous_window = object()
 
-    for isolation_window in isolation_values:
+    for isolation_window, replicate_id in zip(isolation_values, replicate_ids):
 
-        if isolation_window != previous_window:
+        label = f"{int(isolation_window*10)/10:g}-{replicate_id[:9]}"
 
-            x_labels.append(
-                "NA"
-                if isolation_window is None
-                else f"{isolation_window:g}"
-            )
-
+        if label != previous_window:
+            x_labels.append(label)
             previous_window = isolation_window
 
         else:
