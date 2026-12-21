@@ -48,35 +48,57 @@ def protein_filename(protein_id: str) -> str:
     return f"{slug}_{digest}.parquet"
 
 
+
 def peptide_properties(peptide: str) -> dict:
-    """Calculate peptide masses and m/z values for charges 1-5."""
+    """Calculate peptide masses and m/z values for charges 1-5.
 
-    mono_mass = mass.calculate_mass(
-        sequence=peptide,
-        ion_type="M",
-        charge=0,
-        mass_data=mass.nist_mass,
-    )
+    Returns null mass values for peptides containing unsupported
+    or ambiguous amino-acid residues.
+    """
 
-    average_mass = mass.calculate_mass(
-        sequence=peptide,
-        ion_type="M",
-        charge=0,
-        mass_data=mass.nist_mass,
-        average=True,
-    )
+    # Standard amino acids supported by the default Pyteomics model.
+    valid_residues = set("ACDEFGHIKLMNPQRSTVWY")
 
-    properties = {
-        "monoisotopic_mass": mono_mass,
-        "average_mass": average_mass,
-    }
+    if not peptide or not set(peptide).issubset(valid_residues):
+        return {
+            "monoisotopic_mass": None,
+            "average_mass": None,
+            **{f"mz_{charge}": None for charge in CHARGES},
+        }
 
-    for charge in CHARGES:
-        properties[f"mz_{charge}"] = (
-            mono_mass + charge * PROTON_MASS
-        ) / charge
+    try:
+        mono_mass = mass.calculate_mass(
+            sequence=peptide,
+            ion_type="M",
+            charge=0,
+        )
 
-    return properties
+        average_mass = mass.calculate_mass(
+            sequence=peptide,
+            ion_type="M",
+            charge=0,
+            average=True,
+        )
+
+        properties = {
+            "monoisotopic_mass": mono_mass,
+            "average_mass": average_mass,
+        }
+
+        for charge in CHARGES:
+            properties[f"mz_{charge}"] = (
+                mono_mass + charge * PROTON_MASS
+            ) / charge
+
+        return properties
+
+    except (ValueError, KeyError):
+        return {
+            "monoisotopic_mass": None,
+            "average_mass": None,
+            **{f"mz_{charge}": None for charge in CHARGES},
+        }
+
 
 
 def digest_protein(
@@ -116,6 +138,8 @@ def build_database(args: argparse.Namespace) -> None:
 
     total_proteins = 0
     total_peptides = 0
+    total_invalid_mass = 0
+
 
     for record in SeqIO.parse(str(fasta), "fasta"):
         protein_id = record.id
@@ -140,6 +164,9 @@ def build_database(args: argparse.Namespace) -> None:
 
         for peptide in peptides:
             properties = peptide_properties(peptide)
+
+            if properties["monoisotopic_mass"] is None:
+                total_invalid_mass += 1
 
             rows.append(
                 {
@@ -176,6 +203,7 @@ def build_database(args: argparse.Namespace) -> None:
         f"Directory: {output}\n"
         f"Proteins: {total_proteins:,}\n"
         f"Protein-peptide pairs: {total_peptides:,}",
+        f"Peptides without calculated masses: {total_invalid_mass:,}",
         file=sys.stderr,
     )
 
