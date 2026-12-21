@@ -1,26 +1,10 @@
-
 #!/usr/bin/env -S uv run --with polars --with biopython --with pyteomics python3
 
 """
-Generate a protein-peptide Parquet database from a FASTA file
-using in-silico enzymatic digestion.
-
-One Parquet file is generated per protein.
-
-Each peptide includes:
-    - monoisotopic_mass
-    - average_mass
-    - mz_1
-    - mz_2
-    - mz_3
-    - mz_4
-    - mz_5
-
 Usage:
 
     ./digest_database.py \
         --fasta proteins.fasta \
-        --output protein_database \
         --enzyme trypsin \
         --missed-cleavages 2 \
         --min-length 7 \
